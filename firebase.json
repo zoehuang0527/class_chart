@@ -1,0 +1,13 @@
+{
+  "hosting": {
+    "site": "class-915-seating",
+    "public": "public",
+    "headers": [
+      {
+        "source": "**",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ],
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+  }
+}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f3">
+  <title>班級座位表</title>
+  <link rel="stylesheet" href="/assets/v2/style.css">
+  <script type="module" src="/assets/v2/app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="wordmark"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>班級管理</div>
+      <div class="account"><span id="storage-status" class="status">載入中</span><button id="auth-button" class="button outline" type="button" hidden>Google 登入</button></div>
+    </div>
+  </header>
+  <main class="workspace">
+    <div class="page-title">
+      <div>
+        <h1>班級座位表</h1>
+        <p>拖曳學生即可交換座位，也可以點選學生後再點選座位。</p>
+      </div>
+      <div class="summary" aria-label="座位統計">
+        <div><strong id="occupied-count">30</strong><span>已入座</span></div>
+        <div><strong id="empty-count">6</strong><span>空位</span></div>
+        <div><strong id="waiting-count">0</strong><span>未安排</span></div>
+      </div>
+    </div>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <div class="layout">
+      <section class="board panel" aria-labelledby="board-title">
+        <header class="board-header">
+          <h2 id="board-title">教室配置</h2>
+          <span id="dimensions" class="dimensions">6 排 × 6 欄</span>
+        </header>
+        <div class="board-body">
+          <div class="podium"><span></span>講台<span></span></div>
+          <div class="seat-grid" id="seats" aria-label="座位區"></div>
+        </div>
+        <div class="board-footer"><span class="grip" aria-hidden="true"></span><span>手機可拖曳卡片右側的握把換位</span></div>
+      </section>
+      <aside class="panel roster" aria-labelledby="roster-title">
+        <header class="roster-header">
+          <div><h2 id="roster-title">學生名單</h2><p id="roster-count">共 30 位學生</p></div>
+          <button id="add-button" class="button primary" type="button"><span aria-hidden="true">＋</span> 新增</button>
+        </header>
+        <div class="roster-tools">
+          <label class="search"><span aria-hidden="true"></span><input type="search" id="search" placeholder="搜尋姓名或座號" aria-label="搜尋姓名或座號"></label>
+          <button id="waiting-button" class="filter" type="button" aria-pressed="false" data-waiting>未安排</button>
+        </div>
+        <ul id="roster-list" class="roster-list" aria-label="學生"></ul>
+      </aside>
+    </div>
+    <p class="sr-only" id="announcement" aria-live="polite"></p>
+  </main>
+  <dialog id="student-dialog" aria-labelledby="dialog-title">
+    <form id="student-form">
+      <h2 id="dialog-title">新增學生</h2>
+      <label for="student-name">學生姓名</label>
+      <input id="student-name" name="name" maxlength="40" required autocomplete="off">
+      <p id="remove-confirmation" hidden></p>
+      <div class="dialog-actions">
+        <button class="button danger" id="remove-button" type="button" hidden>移除</button>
+        <button class="button outline" id="cancel-button" type="button">取消</button>
+        <button class="button primary" id="submit-button" type="submit">儲存</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
