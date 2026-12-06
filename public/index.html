@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7f3">
   <title>班級座位表</title>
-  <link rel="stylesheet" href="/assets/v2/style.css">
-  <script type="module" src="/assets/v2/app.mjs"></script>
+  <link rel="stylesheet" href="/assets/v3/style.css">
+  <script type="module" src="/assets/v3/app.mjs"></script>
   <link rel="stylesheet" href="./class-starlight-v1.css">
 </head>
 <body>
@@ -33,7 +33,10 @@
       <section class="board panel" aria-labelledby="board-title">
         <header class="board-header">
           <h2 id="board-title">教室配置</h2>
-          <span id="dimensions" class="dimensions">6 排 × 6 欄</span>
+          <div class="board-actions">
+            <span id="dimensions" class="dimensions">6 排 × 6 欄</span>
+            <button id="undo-button" class="button outline" type="button" disabled>復原上一步</button>
+          </div>
         </header>
         <div class="board-body">
           <div class="podium"><span></span>講台<span></span></div>
@@ -61,6 +64,7 @@
       <label for="student-name">學生姓名</label>
       <input id="student-name" name="name" maxlength="40" required autocomplete="off">
       <p id="remove-confirmation" hidden></p>
+      <p id="student-save-error" class="save-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="button danger" id="remove-button" type="button" hidden>移除</button>
         <button class="button outline" id="cancel-button" type="button">取消</button>

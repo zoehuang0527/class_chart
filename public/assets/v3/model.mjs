@@ -25,12 +25,42 @@ export function expandChart(chart) {
   return { ...chart, seats };
 }
 
+export class UndoConflictError extends Error {
+  constructor() {
+    super("座位表已有其他變更，無法復原上一步。");
+  }
+}
+
+function sameChart(current, expected) {
+  const students = Object.entries(expected.students);
+  return current.seats.length === expected.seats.length
+    && current.seats.every((id, index) => id === expected.seats[index])
+    && Object.keys(current.students).length === students.length
+    && students.every(([id, student]) => {
+      const existing = current.students[id];
+      return existing?.name === student.name && existing?.number === student.number;
+    });
+}
+
+export function prepareChange(chart, action) {
+  const before = expandChart(chart);
+  if (action.type === "undo") {
+    if (!sameChart(before, action.history.after)) throw new UndoConflictError();
+    return { before, after: action.history.before };
+  }
+  return { before, after: changeChart(before, action) };
+}
+
 export function changeChart(chart, action) {
   const students = { ...chart.students };
   const seats = [...expandChart(chart).seats];
   const { type, id, name, target } = action;
 
   if (type === "add") {
+    if (Object.hasOwn(students, id)) {
+      students[id] = { ...students[id], name };
+      return { students, seats };
+    }
     if (Object.keys(students).length >= STUDENT_LIMIT) throw new Error("名單已達人數上限。");
     const used = new Set(Object.values(students).map(student => student.number));
     let number = 1;

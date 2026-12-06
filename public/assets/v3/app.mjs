@@ -1,4 +1,6 @@
-import { COLUMNS, ROWS, SEAT_COUNT, STUDENT_LIMIT, changeChart, createChart, expandChart } from "./model.mjs";
+import {
+  COLUMNS, ROWS, SEAT_COUNT, STUDENT_LIMIT, UndoConflictError, createChart, expandChart, prepareChange
+} from "./model.mjs";
 
 const get = id => document.getElementById(id);
 const seats = get("seats");
@@ -9,6 +11,11 @@ const search = get("search");
 const authButton = get("auth-button");
 const dialog = get("student-dialog");
 const nameInput = get("student-name");
+const undoButton = get("undo-button");
+const removeButton = get("remove-button");
+const cancelButton = get("cancel-button");
+const submitButton = get("submit-button");
+const saveError = get("student-save-error");
 const demoKey = "class-chart-demo-v1";
 const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 let chart = createChart();
@@ -20,6 +27,8 @@ let ready = false;
 let busy = false;
 let selected = null;
 let editing = null;
+let draftId = null;
+let lastChange = null;
 let waitingOnly = false;
 let drag;
 let suppressClick = false;
@@ -121,31 +130,48 @@ function renderRoster() {
 }
 
 function render() {
+  undoButton.disabled = !ready || busy || !lastChange;
   renderSeats();
   renderRoster();
 }
 
-async function apply(action) {
-  if (!ready || busy) return false;
+async function apply(action, showError = message => notice(message, true)) {
+  if (busy) return false;
+  if (!ready) {
+    showError("目前無法儲存，請確認網路連線後再試一次。");
+    return false;
+  }
   busy = true;
+  undoButton.disabled = true;
   const activeUser = user;
   notice();
   try {
+    let change;
     if (mode === "cloud") {
       setStatus("儲存中");
-      await cloud.change(activeUser.uid, action);
+      change = await cloud.change(activeUser.uid, action);
       if (user === activeUser) setStatus("已同步", true);
     } else {
-      const next = changeChart(chart, action);
-      localStorage.setItem(demoKey, JSON.stringify(next));
-      chart = next;
+      change = prepareChange(chart, action);
+      localStorage.setItem(demoKey, JSON.stringify(change.after));
+      chart = change.after;
     }
-    if (user === activeUser) selected = null;
+    if (user !== activeUser) return false;
+    selected = null;
+    lastChange = action.type === "undo" ? null : change;
     return true;
   } catch (error) {
     if (user === activeUser) {
-      if (mode === "cloud") setStatus("儲存失敗");
-      notice(error.code || error.name === "QuotaExceededError" ? "無法儲存變更，請確認連線後再試一次。" : error.message, true);
+      if (error instanceof UndoConflictError) {
+        lastChange = null;
+        if (mode === "cloud" && ready) setStatus("已同步", true);
+      } else if (mode === "cloud") {
+        setStatus("儲存失敗");
+      }
+      const message = error.name === "QuotaExceededError"
+        ? "瀏覽器儲存空間不足，請釋出空間後再試一次。"
+        : error.code ? "無法儲存變更，請確認連線後再試一次。" : error.message;
+      showError(message);
     }
     return false;
   } finally {
@@ -153,6 +179,12 @@ async function apply(action) {
     render();
   }
 }
+
+undoButton.addEventListener("click", async () => {
+  if (lastChange && await apply({ type: "undo", history: lastChange })) {
+    notice("已復原上一步。");
+  }
+});
 
 function select(id) {
   selected = selected === id ? null : id;
@@ -189,51 +221,68 @@ function onChartClick(event) {
 
 function openDialog(id = null) {
   editing = id;
+  draftId = id ?? crypto.randomUUID();
   get("dialog-title").textContent = id ? "編輯學生" : "新增學生";
-  get("remove-button").hidden = !id;
-  get("remove-button").textContent = "移除";
+  removeButton.hidden = !id;
+  removeButton.textContent = "移除";
   get("remove-confirmation").hidden = true;
-  get("submit-button").hidden = false;
+  submitButton.hidden = false;
   nameInput.hidden = false;
   nameInput.labels[0].hidden = false;
   nameInput.value = id ? chart.students[id].name : "";
   nameInput.setCustomValidity("");
+  showSaveError();
   dialog.showModal();
   nameInput.focus();
   nameInput.select();
 }
 
+function showSaveError(message = "") {
+  saveError.textContent = message;
+  saveError.hidden = !message;
+}
+
+async function saveStudent(action, retryButton) {
+  if (busy) return;
+  showSaveError();
+  nameInput.readOnly = true;
+  for (const control of [submitButton, removeButton, cancelButton]) control.disabled = true;
+  const saved = await apply(action, showSaveError);
+  nameInput.readOnly = false;
+  for (const control of [submitButton, removeButton, cancelButton]) control.disabled = false;
+  if (saved) dialog.close();
+  else if (dialog.open) retryButton.focus();
+}
+
 get("add-button").addEventListener("click", () => openDialog());
-get("cancel-button").addEventListener("click", () => dialog.close());
+cancelButton.addEventListener("click", () => dialog.close());
+dialog.addEventListener("cancel", event => {
+  if (busy) event.preventDefault();
+});
 get("student-form").addEventListener("submit", async event => {
   event.preventDefault();
+  if (nameInput.hidden || busy) return;
   const name = nameInput.value.trim();
   if (!name) {
     nameInput.setCustomValidity("請輸入學生姓名。");
     nameInput.reportValidity();
     return;
   }
-  if (await apply({ type: editing ? "rename" : "add", id: editing ?? crypto.randomUUID(), name })) {
-    dialog.close();
-  } else {
-    nameInput.setCustomValidity(get("notice").textContent);
-    nameInput.reportValidity();
-  }
+  await saveStudent({ type: editing ? "rename" : "add", id: draftId, name }, submitButton);
 });
 nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
-get("remove-button").addEventListener("click", async event => {
+removeButton.addEventListener("click", async () => {
   const confirmation = get("remove-confirmation");
   if (confirmation.hidden) {
+    showSaveError();
     confirmation.textContent = `確定要從名單中移除「${chart.students[editing]?.name ?? ""}」嗎？`;
     confirmation.hidden = false;
     nameInput.hidden = true;
     nameInput.labels[0].hidden = true;
-    get("submit-button").hidden = true;
-    event.currentTarget.textContent = "確認移除";
-  } else if (await apply({ type: "remove", id: editing })) {
-    dialog.close();
+    submitButton.hidden = true;
+    removeButton.textContent = "確認移除";
   } else {
-    confirmation.textContent = get("notice").textContent;
+    await saveStudent({ type: "remove", id: editing }, removeButton);
   }
 });
 get("waiting-button").addEventListener("click", event => {
@@ -348,6 +397,7 @@ async function initialize() {
       if (dialog.open) dialog.close();
       user = activeUser;
       selected = null;
+      lastChange = null;
       search.value = "";
       waitingOnly = false;
       get("waiting-button").setAttribute("aria-pressed", "false");

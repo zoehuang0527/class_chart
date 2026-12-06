@@ -5,7 +5,7 @@ import {
 import {
   doc, getFirestore, onSnapshot, runTransaction
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { COLUMNS, changeChart, createChart, expandChart } from "./model.mjs";
+import { COLUMNS, createChart, expandChart, prepareChange } from "./model.mjs";
 
 export function connectFirebase(config) {
   const app = initializeApp(config);
@@ -28,8 +28,9 @@ export function connectFirebase(config) {
     change: (uid, action) => runTransaction(db, async transaction => {
       const ref = chartRef(uid);
       const snapshot = await transaction.get(ref);
-      const chart = changeChart(snapshot.exists() ? snapshot.data() : createChart(), action);
-      transaction.set(ref, { ...chart, columns: COLUMNS });
+      const change = prepareChange(snapshot.exists() ? snapshot.data() : createChart(), action);
+      transaction.set(ref, { ...change.after, columns: COLUMNS });
+      return change;
     })
   };
 }
